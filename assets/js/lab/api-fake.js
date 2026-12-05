@@ -858,7 +858,7 @@
       // 가입 승인 알림(11-02): 신청 완료 판이 '승인하면 메일로 알려 드립니다'라고 하므로 승인 때 한 통. 진짜 서버는 admin-account approve(11-02 밤)
       if (u.email) mail(s, u.email, '회원가입이 승인되었습니다', (u.email_as_id ? '이 메일 주소와' : '아이디 ' + u.username + ' 와') + ' 가입 때 정한 비밀번호로 로그인하십시오.', window.Lab.url('/login/'));
       save(s);
-      return delay(true);
+      return delay({ ok: true, mailed: !!u.email });
     },
     reject: async function (id) {
       var s = load(); var a = needAdmin(s);
@@ -968,12 +968,12 @@
       if (!EMAIL_RE.test(email) || email.length > 120) throw err('메일 주소를 확인해 주십시오.');
       if (s.users.some(function (x) { return x.id !== u.id && x.email === email && x.status !== 'withdrawn'; })) throw err('그 메일은 다른 계정이 쓰고 있습니다.');
       var old = u.email;
-      if (old === email) return delay(true);
+      if (old === email) return delay({ ok: true, mailed: null });
       u.email = email;
       if (old) mail(s, old, '계정 메일이 바뀌었습니다', '관리자가 본인 확인(' + method + ') 뒤 아이디 ' + u.username + ' 의 메일을 바꿨습니다. 본인이 요청하지 않았다면 연구실 조교에게 바로 알려 주십시오.');
       log(s, a, '메일 바꿈', 'user:' + u.username, '확인 방법: ' + method);
       save(s);
-      return delay(true);
+      return delay({ ok: true, mailed: old ? true : null });
     },
     setKind: async function (id, kind) {
       var s = load(); var a = needAdmin(s);
@@ -1047,7 +1047,7 @@
         mail(s, fresh, '기존 계정에 새 메일이 연결되었습니다', '아이디 ' + o.username + ' 계정의 메일을 이 주소로 변경했습니다. 아래 링크로 비밀번호를 정하면 바로 로그인할 수 있습니다.', link2);
         log(s, a, '가입 신청을 기존 계정과 연결', 'user:' + o.username, '메일 바꿈 · 확인 방법: 신청서의 기존 아이디(' + p.username + ' 신청)');
         save(s);
-        return delay({ sent: true, fakeMailLink: link2 });
+        return delay({ ok: true, mailed: before && before !== fresh ? true : null, recovery_sent: true, sent: true, fakeMailLink: link2 });
       }
       if (!o.email) throw err('기존 계정에 메일이 없습니다. 연구실이 아는 연락처로 본인임을 확인한 뒤 회원 탭에서 기존 계정의 메일을 바꾸고 링크를 보내 주십시오.');
       // 링크를 먼저 만들고(못 보내면 신청은 그대로) 그다음 신청을 지운다
@@ -1056,7 +1056,7 @@
       mail(s, o.email, '기존 아이디를 그대로 사용하십시오', '새로 신청하신 것을 기존 계정(아이디 ' + o.username + ')과 연결했습니다. 아래 링크로 비밀번호를 정해 주십시오.', link);
       log(s, a, '가입 신청을 기존 계정과 연결', 'user:' + o.username, '신청 아이디 ' + p.username);
       save(s);
-      return delay({ sent: true, fakeMailLink: link });
+      return delay({ ok: true, recovery_sent: true, sent: true, fakeMailLink: link });
     },
     // 관리자 넘기기: 받는 사람은 바로 관리자(인증 앱 등록 전), 나는 그 사람이 2단계 인증으로 들어온 뒤 회원
     handover: async function (targetId) {

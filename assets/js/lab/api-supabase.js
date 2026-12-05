@@ -650,7 +650,7 @@
       return true;
     },
     clearCv: async function (id) { await rpc('admin_clear_cv', { target: id }); return true; },
-    approve: async function (id) { await fn('admin-account', { action: 'approve', user_id: id }); return true; },
+    approve: function (id) { return fn('admin-account', { action: 'approve', user_id: id }); },
     reject: async function (id) { await rpc('admin_reject', { target: id }); return true; },
     setRole: async function (id, role) { await rpc('admin_set_role', { target: id, new_role: role }); return true; },
     setStatus: async function (id, status) { await rpc('admin_set_status', { target: id, new_status: status }); return true; },
@@ -716,14 +716,13 @@
     adminHelp: async function () { return (await rpc('admin_list_help')) || []; },
     closeHelp: async function (id, note) { await rpc('admin_close_help', { target: Number(id), note: String(note || '').slice(0, 200) }); return true; },
     deleteHelp: async function (id) { await rpc('admin_delete_help', { target: Number(id) }); return true; },
-    setEmail: async function (id, email, method) { await fn('admin-account', { action: 'set_email', user_id: id, email: email, method: method }); return true; },
+    setEmail: function (id, email, method) { return fn('admin-account', { action: 'set_email', user_id: id, email: email, method: method }); },
     setKind: async function (id, kind) { await rpc('admin_set_kind', { target: id, new_kind: kind }); return true; },
     linkPerson: async function (id, no) { await rpc('admin_link_person', { target: id, no: no == null || no === '' ? null : Number(no) }); return true; },
     withdrawDone: async function (id, keepName) { await fn('admin-account', { action: 'withdraw_done', user_id: id, keep_name: keepName !== false }); return true; },
     withdrawCancel: async function (id) { await rpc('admin_cancel_withdraw', { target: id }); return true; },
-    linkOld: async function (pendingId, oldId, byClaim) {
-      await fn('admin-account', { action: 'link_old', pending_id: pendingId, user_id: oldId, by_claim: !!byClaim });
-      return { sent: true, fakeMailLink: null };
+    linkOld: function (pendingId, oldId, byClaim) {
+      return fn('admin-account', { action: 'link_old', pending_id: pendingId, user_id: oldId, by_claim: !!byClaim });
     },
     handover: async function (targetId) { await rpc('admin_handover', { target: targetId }); return true; },
     cancelHandover: async function () { await rpc('admin_cancel_handover'); return true; },

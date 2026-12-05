@@ -141,9 +141,3 @@ export function inBackground(work: Promise<unknown>): void {
   (globalThis as any).EdgeRuntime?.waitUntil?.(done);
 }
 export const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-// 우리 메일(이미 계정이 있습니다 · 메일이 바뀌었습니다)은 메일 발송 서비스를 고른 뒤 채운다(DECISIONS.md 10-24: 교수님 승인 뒤).
-// 그 전까지는 보내지 않고 기록만 남긴다. 비밀번호 링크는 로그인 서비스의 메일 틀(Reset Password)로 간다.
-export async function sendNotice(to: string, subject: string, _text: string): Promise<void> {
-  console.log(`[메일 보류] ${subject} → ${to.replace(/^(.).*(@.*)$/, '$1***$2')}`);
-}

@@ -84,6 +84,20 @@
   }
   function btn(label, onclick, cls) { return h('button', { type: 'button', class: 'btn btn-small ' + (cls || 'btn-ghost'), onclick: onclick }, label); }
 
+  function addressNotice(result) {
+    if (result.mailed === true) return '이전 주소로 변경 알림을 보냈습니다.';
+    if (result.mailed === false) return '이전 주소로 변경 알림을 보내지 못했습니다. 회원에게 직접 알려 주십시오.';
+    if (result.mailed === null) return '이전 주소로 보낼 알림은 없습니다.';
+    return '이전 주소로 변경 알림을 보냈는지 확인할 수 없습니다.';
+  }
+  function linkResult(result) {
+    var parts = ['기존 계정과 연결했습니다.'];
+    if ('mailed' in result) parts.push(addressNotice(result));
+    if (result.recovery_sent === true) parts.push('비밀번호 설정 링크를 보냈습니다.');
+    else parts.push('비밀번호 설정 링크 발송을 확인하지 못했습니다. 회원 탭에서 링크를 다시 보내 주십시오.');
+    return parts.join(' ');
+  }
+
   // 단추 하나의 일: (되돌릴 수 없으면 확인 창) → 하고(점 셋) → 체크 → 다시 불러옴(아래 알림).
   // askOpt = { title, body, ok, danger } 또는 null. undo 가 참이고 서버가 기록 번호를 돌려주면 알림에 [되돌리기]
   function act(ctx, fn, askOpt, okText, undo) {
@@ -94,7 +108,7 @@
       try {
         var r = await fn();
         L.btnState(b, 'done');
-        if (okText) flash(okText, undo && r && r.log_id ? r.log_id : null);
+        if (okText) flash(typeof okText === 'function' ? okText(r) : okText, undo && r && r.log_id ? r.log_id : null);
         await wait(360);
         location.reload();
       } catch (err) {
@@ -403,18 +417,21 @@
         body: '기존 계정과 별도로 계정이 하나 더 만들어집니다. 같은 분이면 [그만두기]를 누르고 기존 계정과 연결하십시오.' }))) return;
       L.btnState(b, 'run');
       try {
-        await ctx.api.approve(p.id); L.btnState(b, 'done');
+        var approval = await ctx.api.approve(p.id);
+        var message = p.display_name + ' 님의 가입을 승인했습니다. ' + (approval.mailed === true
+          ? '승인 안내 메일을 보냈습니다.' : '승인 안내 메일 발송을 확인하지 못했습니다. 회원에게 직접 알려 주십시오.');
+        L.btnState(b, 'done');
         if (toRoster && toRoster.checked) {
-          flash(p.display_name + ' 님을 승인하고 안내 메일을 보냈습니다. 구성원 명단 초안을 확인하고 [저장]하십시오.');
+          flash(message + ' 구성원 명단 초안을 확인하고 [저장]하십시오.');
           await wait(360); go({ tab: 'site', t: 'people', new: '1', from: p.id });
-        } else { flash(p.display_name + ' 님을 승인하고 안내 메일을 보냈습니다.'); await wait(360); location.reload(); }
+        } else { flash(message); await wait(360); location.reload(); }
       } catch (err) { L.btnState(b, null); showError(ctx, err); }
     } }, linked ? '새 계정으로 승인' : '승인');
 
     var linkBtn = mine ? h('button', { type: 'button', class: 'btn', onclick: act(ctx, function () { return ctx.api.linkOld(p.id, mine.id, true); },
         { title: '기존 계정(아이디 ' + mine.username + ')과 연결하시겠습니까?', ok: '기존 계정과 연결',
           body: '기존 계정의 메일을 새 메일로 변경하고, 새 메일로 비밀번호 설정 링크를 보냅니다. 이 신청은 삭제되며, 기존 메일로 변경 알림이 발송됩니다.' },
-        '기존 계정(아이디 ' + mine.username + ')의 메일을 변경하고 비밀번호 설정 링크를 보냈습니다.') }, '기존 계정과 연결')
+        linkResult) }, '기존 계정과 연결')
       : olds.length === 1 ? h('button', { type: 'button', class: 'btn', onclick: function () { openLinkOld(ctx, p, olds[0], more); } }, '기존 계정과 연결')
       : null;
 
@@ -451,14 +468,14 @@
       area.replaceChildren(h('div', { class: 'fix-form' }, info,
         h('p', {}, '기존 계정(아이디 ' + o.username + ')의 메일을 이번 신청 메일로 변경하고, 새 메일로 비밀번호 설정 링크를 보냅니다. 새 신청은 삭제됩니다. 기존 메일에도 알림이 갑니다.'),
         h('div', { class: 'btns' }, btn('기존 계정과 연결', act(ctx, function () { return ctx.api.linkOld(p.id, o.id, true); }, null,
-          '기존 계정(아이디 ' + o.username + ')의 메일을 변경하고 비밀번호 설정 링크를 보냈습니다.'), 'btn'))));
+          linkResult), 'btn'))));
       return;
     }
     if (same || (oldMail && !newMail)) {
       area.replaceChildren(h('div', { class: 'fix-form' }, info,
         h('p', {}, '새 신청을 지우고 기존 계정(아이디 ' + o.username + ')의 메일로 비밀번호 링크를 보냅니다. 링크를 보내지 못하면 신청은 그대로 둡니다.'),
         h('div', { class: 'btns' }, btn('기존 계정과 연결', act(ctx, function () { return ctx.api.linkOld(p.id, o.id); }, null,
-          '기존 계정과 연결했습니다. 기존 계정 메일로 비밀번호 링크를 보냈습니다.'), 'btn'))));
+          linkResult), 'btn'))));
       return;
     }
     var v = verifyFields(), err = h('div', { 'aria-live': 'polite' });
@@ -472,15 +489,22 @@
       if (!m) { showError(ctx, L.userError(VERIFY_MISSING), err); return; }
       err.replaceChildren();
       L.btnState(go2, 'run');
+      var completed = '';
       try {
         await ctx.api.reject(p.id);            // 신청 계정이 그 메일을 쥐고 있으므로 먼저 지운다
-        await ctx.api.setEmail(o.id, newMail, m);
+        completed = '새 신청을 지웠습니다.';
+        var result = await ctx.api.setEmail(o.id, newMail, m);
+        completed += ' 기존 계정 메일을 저장했습니다. ' + addressNotice(result);
         await ctx.api.sendReset(o.id);
         L.btnState(go2, 'done');
-        flash('기존 계정(아이디 ' + o.username + ')의 메일을 바꾸고 비밀번호 링크를 보냈습니다. 새 신청은 지웠습니다.');
+        flash(completed + ' 비밀번호 설정 링크 발송을 요청했습니다.');
         await wait(360);
         location.reload();
-      } catch (er) { L.btnState(go2, null); showError(ctx, er, err); }
+      } catch (er) {
+        L.btnState(go2, null);
+        if (completed) go2.disabled = true;
+        showError(ctx, completed ? L.userError(completed + ' ' + L.errText(er) + ' 회원 탭에서 처리 상태를 확인하십시오.') : er, err);
+      }
     });
     area.replaceChildren(form);
   }
@@ -498,15 +522,21 @@
         if (!m) { showError(ctx, L.userError(VERIFY_MISSING), err); return; }
         err.replaceChildren();
         L.btnState(go2, 'run');
+        var completed = '';
         try {
-          await ctx.api.setEmail(o.id, r.email, m);
+          var result = await ctx.api.setEmail(o.id, r.email, m);
+          completed = o.display_name + ' 님의 메일 주소를 저장했습니다. ' + addressNotice(result);
           await ctx.api.sendReset(o.id);
-          await ctx.api.closeHelp(r.id, m + '로 확인, 메일 바꾸고 링크 보냄');
+          completed += ' 비밀번호 설정 링크 발송을 요청했습니다.';
+          await ctx.api.closeHelp(r.id, m + '로 확인, 메일 저장 및 비밀번호 링크 발송 요청');
           L.btnState(go2, 'done');
-          flash(o.display_name + ' 님 계정의 메일을 바꾸고 비밀번호 링크를 보냈습니다.');
+          flash(completed);
           await wait(360);
           location.reload();
-        } catch (er) { L.btnState(go2, null); showError(ctx, er, err); }
+        } catch (er) {
+          L.btnState(go2, null);
+          showError(ctx, completed ? L.userError(completed + ' ' + L.errText(er)) : er, err);
+        }
       });
       area.replaceChildren(form);
     }
@@ -961,10 +991,15 @@
       if (!m) { showError(ctx, L.userError(VERIFY_MISSING), merr); return; }
       merr.replaceChildren();
       L.btnState(mbtn, 'run');
-      try { await api.setEmail(p.id, mailIn.value, m); L.btnState(mbtn, 'done'); flash('메일을 바꿨습니다. 기존 메일로 "메일이 바뀌었습니다" 알림이 갑니다.'); await wait(360); location.reload(); }
+      try {
+        var result = await api.setEmail(p.id, mailIn.value, m);
+        L.btnState(mbtn, 'done');
+        flash('계정 메일 주소를 저장했습니다. ' + addressNotice(result));
+        await wait(360); location.reload();
+      }
       catch (err) { L.btnState(mbtn, null); showError(ctx, err, merr); }
     });
-    panel('메일 바꾸기', isMe ? null : '기존 메일로 알림이 갑니다.', isMe ? h('p', { class: 'muted' }, '내 계정의 메일은 다른 관리자가 바꿉니다.') : mform, true);
+    panel('메일 바꾸기', isMe ? null : '주소를 변경하면 이전 주소로 변경 알림을 보냅니다.', isMe ? h('p', { class: 'muted' }, '내 계정의 메일은 다른 관리자가 바꿉니다.') : mform, true);
 
     // 구분
     var kindSel = h('select', { 'aria-label': '구분' }, KINDS.map(function (k) { return h('option', { value: k, selected: k === p.kind }, k); }));
