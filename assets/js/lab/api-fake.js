@@ -1199,7 +1199,7 @@
       e.undone_by = u.id;
       s.log.push(u);
       save(s);
-      return delay(true);
+      return delay({ ok: true, checkMember: !!files.people || !!files.alumni });
     },
     // 기록 한 줄의 고치기 전 · 뒤 표(화면이 바뀐 줄만 골라 보여 준다)
     siteLogDetail: async function (logId) {

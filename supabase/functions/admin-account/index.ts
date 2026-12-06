@@ -26,7 +26,7 @@ async function storage(path: string, init: RequestInit = {}) {
   const r = await fetch(`${SUPABASE_URL}/storage/v1${path}`, {
     ...init, headers: { apikey: SECRET_KEY, authorization: `Bearer ${SECRET_KEY}`, 'content-type': 'application/json' },
   });
-  if (!r.ok) throw new Error(`파일 칸 ${path} ${r.status}`);
+  if (!r.ok) throw new HttpError(502, '파일 보관함을 확인하지 못했습니다. 잠시 뒤 다시 처리해 주십시오.');
   return await r.json();
 }
 
@@ -52,13 +52,37 @@ export const handle = handlerOf(async (req, body) => {
 
   if (action === 'withdraw_done') {
     if (target === me.id) throw new HttpError(403, '내 계정은 다른 관리자가 지워야 합니다.');
-    // 올린 파일은 '회원 id/…' 폴더에 있다(파일 칸 규칙). 두 칸에서 모두 지운다
-    for (const bucket of ['gallery', 'files']) {
-      for (;;) {
-        const list = await storage(`/object/list/${bucket}`, { method: 'POST', body: JSON.stringify({ prefix: `${target}/`, limit: 100 }) });
-        const names = (list as { name: string }[]).map((o) => `${target}/${o.name}`);
-        if (!names.length) break;
-        await storage(`/object/${bucket}`, { method: 'DELETE', body: JSON.stringify({ prefixes: names }) });
+    // 한 칸의 목록을 읽지 못하면 다른 칸의 파일도 건드리지 않는다.
+    const files = new Map<string, string[]>();
+    for (const bucket of ['gallery', 'files', 'profile-photos']) {
+      const paths: string[] = [];
+      const folders = [target];
+      for (const prefix of folders) {
+        for (let offset = 0; ; offset += 100) {
+          const list = await storage(`/object/list/${bucket}`, { method: 'POST',
+            body: JSON.stringify({ prefix, limit: 100, offset, sortBy: { column: 'name', order: 'asc' } }) });
+          if (!Array.isArray(list)) throw new HttpError(502, '회원의 파일 목록을 확인하지 못했습니다.');
+          for (const item of list) {
+            if (typeof item?.name !== 'string' || !item.name || item.name === '.' || item.name === '..' || /[\/\\]/.test(item.name)) {
+              throw new HttpError(502, '회원 폴더 안의 파일 이름을 확인하지 못했습니다.');
+            }
+            const path = `${prefix}/${item.name}`;
+            if (item.id === null) folders.push(path);
+            else if (typeof item.id === 'string' && item.id) paths.push(path);
+            else throw new HttpError(502, '회원의 파일 정보를 확인하지 못했습니다.');
+          }
+          if (list.length < 100) break;
+        }
+      }
+      files.set(bucket, paths);
+    }
+    for (const [bucket, paths] of files) {
+      for (let i = 0; i < paths.length; i += 100) {
+        try {
+          await storage(`/object/${bucket}`, { method: 'DELETE', body: JSON.stringify({ prefixes: paths.slice(i, i + 100) }) });
+        } catch {
+          throw new HttpError(502, '파일 정리가 중단되었습니다. 계정은 남아 있습니다. 다시 처리하면 남은 파일부터 정리합니다.');
+        }
       }
     }
     await rpc('admin_remove_user', { target, keep_name: body.keep_name !== false }, me.jwt);

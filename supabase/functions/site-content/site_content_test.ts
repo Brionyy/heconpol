@@ -162,7 +162,7 @@ Deno.test('되돌리기: 그 뒤 안 고쳤으면 되고, 고쳤으면 멈춤', 
   const s = await call({ action: 'save', base: l.body.base, changes: [{ table: 'courses', op: 'edit', index: 0, row: { ...rows[0], 학기: '2027-1' }, expect: rows[0] }] });
   assert(s.status === 200, '고침');
   const u = await call({ action: 'undo', log_id: s.body.log_id });
-  assert(u.status === 200 && fileAt('data/courses.csv') === orig, '되돌림');
+  assert(u.status === 200 && fileAt('data/courses.csv') === orig && u.body.checkMember === false, '되돌림');
   assert((await call({ action: 'undo', log_id: s.body.log_id })).status === 409, '두 번 되돌리기 막힘');
 
   const l2 = await call({ action: 'load' });
@@ -193,6 +193,28 @@ Deno.test('새 카드 번호는 서버가 내준 번호, 회원 잇기도 그 �
   assert(s2.status === 200, '빼기');
   const un = rpcArgs.filter((a) => a.name === 'admin_unlink_person_nos').at(-1);
   assert(un && JSON.stringify(un.nos) === JSON.stringify([Number(mine['번호'])]), '연결 끊기 ' + JSON.stringify(un));
+  const undo = await call({ action: 'undo', log_id: s2.body.log_id });
+  assert(undo.status === 200 && undo.body.checkMember === true, '명단을 복원한 다음 회원 구분과 연결을 확인하도록 안내');
+});
+
+Deno.test('가짜 회원의 졸업 이동을 되돌리면 두 명단은 복원되고 회원 구분은 수동 확인 대상으로 표시된다', async () => {
+  const add = await call({ action: 'save', changes: [
+    { table: 'people', op: 'add', row: { 과정: '석사과정', 이름: '이동시험' } },
+  ] });
+  assert(add.status === 200, '시험 카드');
+  const people = fileAt('data/people.csv')!, alumni = fileAt('data/alumni.csv')!;
+  const members = T.rows(T.parse(people)), p = members.at(-1)!;
+  const move = await call({ action: 'save', changes: [
+    { table: 'people', op: 'remove', index: members.length - 1, expect: p },
+    { table: 'alumni', op: 'add', row: { 번호: p.번호, 학위: '석사', '졸업 연도': '2026', 이름: p.이름 } },
+  ], kind: { user_id: 'u-graduation', kind: '졸업' } });
+  assert(move.status === 200, '졸업생으로 옮김');
+  const changes = () => rpcArgs.filter(a => a.name === 'admin_set_kind' && a.target === 'u-graduation');
+  assert(changes().length === 1 && changes()[0].new_kind === '졸업', '이동 때 계정 구분 변경');
+  const undo = await call({ action: 'undo', log_id: move.body.log_id });
+  assert(undo.status === 200 && undo.body.checkMember, '회원 탭 점검 안내');
+  assert(fileAt('data/people.csv') === people && fileAt('data/alumni.csv') === alumni, '두 명단 원복');
+  assert(changes().length === 1, '되돌릴 때 회원 구분을 덮어쓰지 않음');
 });
 
 Deno.test('되돌리면 번호가 겹치는 경우는 멈춤(만들기가 멈추지 않게)', async () => {

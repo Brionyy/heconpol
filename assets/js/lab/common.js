@@ -329,13 +329,18 @@
   function toastLater(msg, undoLogId) {
     try { sessionStorage.setItem('labToast', JSON.stringify({ msg: msg, undo: undoLogId || null })); } catch (e) { /* 없어도 됨 */ }
   }
+  function undoText(result) {
+    return result && result.checkMember
+      ? '공개 명단과 사진을 되돌렸습니다. [회원]에서 구분과 명단 연결을 확인해 주십시오.'
+      : '공개 내용의 이전 판을 저장했습니다.';
+  }
   function toastPending(api) {
     var x = null;
     try { x = JSON.parse(sessionStorage.getItem('labToast') || 'null'); sessionStorage.removeItem('labToast'); } catch (e) { return; }
     if (!x || !x.msg) return;
     toast(x.msg, { kind: 'ok', undo: x.undo && api && api.siteUndo ? async function () {
-      await api.siteUndo(x.undo);
-      toastLater('되돌렸습니다.');
+      var result = await api.siteUndo(x.undo);
+      toastLater(undoText(result));
       location.reload();
     } : null });
   }
@@ -472,7 +477,7 @@
     cfg: cfg, url: url, safeNext: safeNext, h: h, append: append, params: params, fmtDate: fmtDate, fmtSize: fmtSize,
     pageData: pageData, setStatus: setStatus, notice: notice, clear: clear, errText: errText, userError: userError,
     guard: guard, topBar: topBar, displayCard: displayCard, directoryMailKey: directoryMailKey, setRailPhoto: setRailPhoto, fakeBadge: fakeBadge, boardBySlug: boardBySlug, boardPath: boardPath, start: start,
-    toast: toast, toastLater: toastLater, toastPending: toastPending, ask: ask, countUp: countUp, btnState: btnState, reduced: reduced,
+    toast: toast, toastLater: toastLater, toastPending: toastPending, undoText: undoText, ask: ask, countUp: countUp, btnState: btnState, reduced: reduced,
     root: function () { return root; }
   };
   // 시안 A3(회원 쪽이 더함): 마우스 빛 · 탭 표시 미끄러짐. 관리 화면에서도 쓸 수 있다(L.glow(카드), L.slideMark(ul, '열쇠'))

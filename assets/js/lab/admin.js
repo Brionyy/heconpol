@@ -1356,7 +1356,9 @@
         h('li', {}, pill('옮김', 'ok'), ' 구성원 화면에서 빼고 졸업생 화면(학문 가계도)에 더합니다.'),
         p['사진'] ? h('li', {}, pill('지움', 'warn'), ' 구성원 사진은 옮기지 않고 지웁니다(졸업생 사진은 따로 올립니다).') : null,
         linked ? h('li', {}, pill('바뀜', 'navy'), ' 연결된 회원 계정(아이디 ' + linked.username + ')의 구분을 \'졸업\'으로 바꿉니다.') : h('li', {}, pill('그대로', 'mute'), ' 연결된 회원 계정이 없습니다(구분은 그대로).'),
-        h('li', {}, pill('되돌리기', 'mute'), ' 옮긴 뒤 알림의 [되돌리기]로 한 번에 되돌릴 수 있습니다.'))));
+        h('li', {}, pill('되돌리기', 'mute'), linked
+          ? ' 공개 명단과 사진을 복원합니다. 회원 계정은 [회원]에서 기존 구분(' + linked.kind + ')으로 직접 바꿀 수 있습니다.'
+          : ' 공개 명단과 사진을 복원합니다.'))));
     var saveBtn = h('button', { type: 'submit', class: 'btn' }, '옮기기');
     var ferr = h('div', { 'aria-live': 'polite' });
     var form = h('form', { class: 'form form-wide', novalidate: true }, fields.map(function (f) { return f.el; }), ferr,
@@ -1479,7 +1481,9 @@
   async function drawLog(ctx) {
     var root = ctx.root, api = ctx.api;
     root.appendChild(helpBox(['같은 표를 그 뒤에 또 고쳤으면 [되돌리기]가 안 됩니다. [자세히]로 고치기 전 내용을 봅니다.']));
-    var logs = await api.adminLog();
+    var logs = await api.adminLog(function () {
+      root.appendChild(L.notice('공개 결과를 확인하지 못해 마지막 기록을 표시합니다. 잠시 뒤 기록을 다시 열어 주십시오.', 'warn'));
+    });
     var only = h('select', { 'aria-label': '기록 거르기' }, h('option', { value: '' }, '모두'), h('option', { value: 'site' }, '사이트 내용'), h('option', { value: 'member' }, '회원 · 그 밖'));
     var body = h('tbody');
     var PUB = { published: [fake() ? '공개됨 · 미리 보기' : '공개됨', 'ok'], waiting: ['기다리는 중', 'warn'], failed: ['실패', 'err'] };
@@ -1496,7 +1500,7 @@
           }, 'btn-text'),
           !l.undone ? btn('되돌리기', async function (e) {
             var b = e.currentTarget; L.btnState(b, 'run');
-            try { await api.siteUndo(l.id); L.btnState(b, 'done'); flash('되돌렸습니다.' + (fake() ? '' : ' 공개 화면에는 1~2분 뒤 보입니다.')); await wait(360); location.reload(); }
+            try { var result = await api.siteUndo(l.id); L.btnState(b, 'done'); flash(L.undoText(result)); await wait(360); location.reload(); }
             catch (err) { L.btnState(b, null); showError(ctx, err); if (err.code === 'stale' || /그 뒤에/.test(L.errText(err))) { detailRow.hidden = false; await showDiff(api, l.id, detailRow.firstChild); } }
           }, 'btn-ghost') : pill('되돌림', 'mute')) : null;
         var pub = l.site ? (l.undone ? pill('되돌림', 'mute') : PUB[l.publish_state] ? pill(PUB[l.publish_state][0], PUB[l.publish_state][1]) : null) : null;

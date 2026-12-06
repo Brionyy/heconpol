@@ -165,7 +165,8 @@ export const handle = handlerOf(async (req, body) => {
       admin_id: me.id, action: '되돌림', target: e.target, detail: String(e.detail ?? '') + ' (회원 계정의 구분 · 명단 연결은 그대로)',
       changes: { notes: ['되돌림'], commit: sha, parent: at.commit, files: changed }, publish_state: 'waiting', undo_of: e.id,
     });
-    return { ok: true, commit: sha };
+    const checkMember = !!changed['data/people.csv'] || !!changed['data/alumni.csv'];
+    return { ok: true, commit: sha, checkMember };
   }
 
   if (action === 'status') {

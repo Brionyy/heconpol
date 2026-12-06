@@ -661,11 +661,21 @@
       await fn('login-help', { action: 'reset', login: String(email) });
       return { sent: true, fakeMailLink: null };
     },
-    adminLog: async function () {
+    adminLog: async function (onRefreshError) {
       await needAdminRole();
-      var rows = await run(sb.from('admin_log').select('id,admin_id,action,target,detail,created_at,changes,publish_state,undo_of')
-        .order('created_at', { ascending: false }).limit(300));
-      rows = rows || [];
+      function getRows() {
+        return run(sb.from('admin_log').select('id,admin_id,action,target,detail,created_at,changes,publish_state,undo_of')
+          .order('created_at', { ascending: false }).limit(300));
+      }
+      var rows = await getRows() || [];
+      if (rows.some(function (l) { return l.changes && l.publish_state === 'waiting'; })) {
+        try {
+          await fn('site-content', { action: 'status' });
+          rows = await getRows() || [];
+        } catch (e) {
+          if (onRefreshError) onRefreshError();
+        }
+      }
       var ids = [];
       rows.forEach(function (l) { ids.push(l.admin_id); if (UUID_RE.test(l.target)) ids.push(l.target); });
       var names = await namesOf(ids);
@@ -748,7 +758,7 @@
       siteBaseMark = null;
       return r;
     },
-    siteUndo: async function (logId) { await fn('site-content', { action: 'undo', log_id: logId }); siteBaseMark = null; return true; },
+    siteUndo: async function (logId) { var result = await fn('site-content', { action: 'undo', log_id: logId }); siteBaseMark = null; return result; },
     siteLogDetail: async function (logId) { return await fn('site-content', { action: 'detail', log_id: logId }); },
     sitePhotoUrl: async function (path) { return L().url('/' + path); }
   };

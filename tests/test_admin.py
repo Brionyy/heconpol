@@ -153,6 +153,11 @@ class GuardTest(unittest.TestCase):
 
 class ScriptTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node 없음")
+    def test_admin_publication_log(self):
+        r = subprocess.run(["node", "--test", "tests/admin_log_test.mjs"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node 없음")
     def test_site_tables_js(self):
         r = subprocess.run(["node", "tests/site_tables_test.mjs"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
