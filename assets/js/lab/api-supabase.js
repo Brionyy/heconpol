@@ -182,6 +182,21 @@
     var r = await sb.storage.from(bucket).remove(paths);
     if (r.error && window.console) console.warn(r.error);
   }
+  async function removePostFiles(bucket, paths) {
+    var storage = sb.storage.from(bucket);
+    var message = '첨부 파일을 모두 지웠는지 확인하지 못했습니다. 잠시 뒤 다시 시도해 주십시오.';
+    var removed = await run(storage.remove(paths), message);
+    if (!Array.isArray(removed)) throw err(message);
+    var confirmed = new Set(removed.map(function (item) { return item.name; }));
+    for (var i = 0; i < paths.length; i++) {
+      if (confirmed.has(paths[i])) continue;
+      // 저장소는 일부만 삭제해도 성공으로 응답할 수 있다. 재시도 때 이미 지운 파일도 여기로 온다.
+      // 아직 첨부 줄이 남아 있어 파일 정보 조회 권한이 있을 때 정확한 경로의 부재를 확인한다.
+      var info = await storage.info(paths[i]);
+      var e = info.error;
+      if (!e || !(e.code === 'NoSuchKey' || (String(e.statusCode) === '404' && e.message === 'Object not found'))) throw err(message);
+    }
+  }
   function asList(rows) { return Array.isArray(rows) ? rows : (rows ? [rows] : []); }
 
   // 사진 요청 경로는 화면에 내보내지 않고 여기에만 둔다(has_photo 만 화면에)
@@ -337,7 +352,7 @@
       };
     },
 
-    // 순서: 파일 칸에 올리기 → 글 줄 넣기 · 고치기 → 뺀 첨부(파일 칸 → 첨부 줄) 지우기 → 첨부 줄 넣기 → 대표 사진
+    // 순서: 파일 올리기 → 뺄 첨부 삭제 확인 → 글과 첨부 목록 고치기 → 대표 사진
     savePost: async function (f, files) {
       var m = await needMember();
       var title = String(f.title || '').trim(), body = String(f.body_md || '');
@@ -357,6 +372,7 @@
       if (files.some(function (x) { return x.bucket === 'gallery' && x.mime !== 'image/jpeg'; })) throw err('그림은 JPEG 로 다시 저장해서 올립니다.');
       if (files.some(function (x) { return x.path && !(LAB_PATH.test(x.path) && x.path.indexOf(m.id + '/') === 0); })) throw err('파일 경로가 올바르지 않습니다.');
       var remove = (f.remove || []).map(Number).filter(function (x) { return x > 0; });
+      if (remove.length && !p) throw err('기존 글의 첨부만 뺄 수 있습니다.');
       var row = { title: title, body_md: body, status: status };
       if ('tags' in f) row.tags = cleanTags(f.tags);
       if ('visibility' in f) {
@@ -377,17 +393,21 @@
           if (ur.error) throw fromServer(ur.error, '파일을 올리지 못했습니다(하루 30개 · 크기 한도를 확인해 주십시오).');
           up.push({ bucket: x.bucket, path: path, name: String(x.name || '파일').slice(0, 100), mime: x.mime, size: x.blob.size });
         }
-        // 2) 글 줄
+        // 2) 기존 첨부 삭제를 먼저 확인한다. 중간에 실패하면 글의 수정 내용과 첨부 목록은 유지한다.
+        if (remove.length) {
+          var gone = await run(sb.from('attachments').select('id,bucket,path,owner_id').eq('post_id', p.id).in('id', remove));
+          if (!Array.isArray(gone) || gone.some(function (a) { return a.owner_id !== m.id; })) throw err('뺄 수 없는 첨부입니다.');
+          for (var g = 0; g < gone.length; g++) await removePostFiles(gone[g].bucket, [gone[g].path]);
+          if (gone.length) {
+            var goneIds = gone.map(function (a) { return a.id; });
+            var deleted = await run(sb.from('attachments').delete().eq('post_id', p.id).in('id', goneIds).select('id'));
+            if (!Array.isArray(deleted) || deleted.length !== goneIds.length) throw err('첨부 목록에서 모두 지우지 못했습니다. 다시 시도해 주십시오.');
+          }
+        }
+        // 3) 첨부 목록까지 정리된 뒤에만 글을 저장한다.
         var saved;
         if (p) saved = await run(sb.from('posts').update(row).eq('id', p.id).select('id,status,updated_at').single());
         else { row.board = b.slug; saved = await run(sb.from('posts').insert(row).select('id,status,updated_at').single()); }
-        // 3) 뺀 첨부
-        if (remove.length) {
-          var gone = await run(sb.from('attachments').select('id,bucket,path,owner_id').eq('post_id', saved.id).in('id', remove));
-          if ((gone || []).length !== remove.length || gone.some(function (a) { return a.owner_id !== m.id; })) throw err('뺄 수 없는 첨부입니다.');
-          for (var g = 0; g < gone.length; g++) await removeFiles(gone[g].bucket, [gone[g].path]);
-          await run(sb.from('attachments').delete().in('id', remove));
-        }
         // 4) 첨부 줄
         if (up.length) {
           await run(sb.from('attachments').insert(up.map(function (u) {
@@ -410,14 +430,14 @@
     },
 
     deletePost: async function (id) {
-      await needMember();
-      var p = await run(sb.from('posts').select('id').eq('id', Number(id)).maybeSingle());
-      if (!p) throw err('지울 수 없는 글입니다.');
+      var m = await needMember();
+      var p = await run(sb.from('posts').select('id,author_id').eq('id', Number(id)).maybeSingle());
+      if (!p || (p.author_id !== m.id && m.profile.role !== 'admin')) throw err('지울 수 없는 글입니다.');
       var atts = await run(sb.from('attachments').select('bucket,path').eq('post_id', p.id));
       var byBucket = {};
       (atts || []).forEach(function (a) { (byBucket[a.bucket] = byBucket[a.bucket] || []).push(a.path); });
       // 파일 칸을 먼저 지운다(첨부 줄이 없어지면 관리자는 남의 파일을 더 못 찾음)
-      for (var k in byBucket) await removeFiles(k, byBucket[k]);
+      for (var k in byBucket) await removePostFiles(k, byBucket[k]);
       var done = await run(sb.from('posts').delete().eq('id', p.id).select('id'));
       if (!done || !done.length) throw err('지울 수 없는 글입니다.');
       return true;

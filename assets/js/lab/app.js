@@ -1086,7 +1086,7 @@
     if (p.can_hide) actions.appendChild(h('button', { type: 'button', class: 'btn btn-ghost btn-small', onclick: async function () { await api.setHidden(p.id, !p.hidden); location.reload(); } }, p.hidden ? '다시 보이기' : '숨기기'));
     if (p.can_delete) actions.appendChild(h('button', { type: 'button', class: 'btn btn-danger btn-small', onclick: async function () {
       if (!confirm('이 행사 글과 사진을 모두 지우시겠습니까?')) return;
-      await api.deletePost(p.id); go(L.boardPath(gb));
+      try { await api.deletePost(p.id); go(L.boardPath(gb)); } catch (e) { alert(L.errText(e)); }
     } }, '지우기'));
     root.appendChild(actions);
     root.appendChild(commentsBox(api, p, d.comments));
