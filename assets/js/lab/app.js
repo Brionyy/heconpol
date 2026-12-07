@@ -133,7 +133,10 @@
     var s = await api.session();
     // 로그인 뒤: 회원 전용 화면에서 로그인하러 왔으면(next) 그 화면으로, 머리 메뉴 [Login]처럼 그냥 왔으면 첫 화면으로(2026-11-24 연구자)
     var next = L.safeNext(L.params().get('next'), '/');
-    if (s && s.user.role !== 'pending') { location.replace(L.url(next)); return; }
+    function finishLogin(session) {
+      location.replace(L.url(session.user.role === 'pending' ? '/lab/' : next));
+    }
+    if (s) { finishLogin(s); return; }
     L.setStatus('');
     var msg = h('div', { 'aria-live': 'polite' });
     var id = h('input', { type: 'text', name: 'username', autocomplete: 'username', required: true, maxlength: 60 });
@@ -145,8 +148,7 @@
       msg.replaceChildren();
       busy(btn, true);
       try {
-        await api.signIn(id.value, pw.value);
-        location.replace(L.url(next));
+        finishLogin(await api.signIn(id.value, pw.value));
       } catch (err) {
         var who = id.value.trim();
         var place = h('div');
@@ -242,7 +244,8 @@
       display_name: h('input', { type: 'text', autocomplete: 'name', required: true, maxlength: 30 }),
       email: h('input', { type: 'email', autocomplete: 'email', required: true, maxlength: 120 }),
       kind: h('select', {}, ['재학', '졸업'].map(function (k) { return h('option', { value: k }, k); })),   // 11-02 연구자: "교수님을 왜 넣어 재학과 졸업만"
-      course: h('select', {}, courses.map(function (c) { return h('option', { value: c }, c); })),
+      course: h('select', { required: true }, h('option', { value: '' }, '학위과정 선택'),
+        courses.map(function (c) { return h('option', { value: c }, c); })),
       entry_year: h('select', {}, yearOpts.map(function (y) { return h('option', { value: y, selected: y === String(thisYear) }, y + '년'); })),
       entry_term: h('select', {}, ['1학기', '2학기'].map(function (t) { return h('option', { value: t, selected: t === (new Date().getMonth() >= 8 ? '2학기' : '1학기') }, t); })),
       show_email: h('input', { type: 'checkbox' }),
@@ -255,11 +258,12 @@
         h('span', { class: 'hint' }, '승인 시 기존 계정과 연결하는 데 사용합니다.'), f.old_username)) : null;
     // 재학생만: 과정 · 입학 연도 · 입학 학기 · 구성원 화면 메일 공개(처음엔 꺼짐, 10-28 연구자 선택). 승인 때 구성원 카드 초안에 쓴다
     var student = h('fieldset', { class: 'join-student' }, h('legend', {}, '재학생이면'),
-      field('과정', f.course),
+      field('학위과정', f.course),
       h('div', { class: 'm-row2' }, field('입학 연도', f.entry_year), field('입학 학기', f.entry_term)),
       consentRow(f.show_email));
-    function sync() { student.hidden = f.kind.value !== '재학'; }
+    function sync() { student.disabled = student.hidden = f.kind.value !== '재학'; }
     f.kind.addEventListener('change', sync);
+    f.course.addEventListener('change', function () { f.course.setCustomValidity(''); });
     var btn = h('button', { type: 'submit', class: 'btn' }, '가입 신청');
     var form = h('form', { class: 'form m-form', novalidate: true },
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '기본 정보'), old
@@ -275,6 +279,12 @@
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var isStudent = f.kind.value === '재학';
+      if (isStudent && !f.course.value) {
+        f.course.setCustomValidity('학위과정을 선택해 주십시오.');
+        f.course.focus();
+        f.course.reportValidity();
+        return;
+      }
       if (isStudent && f.entry_year.value && !/^(19|20)\d{2}$/.test(f.entry_year.value.trim())) { msg.replaceChildren(L.notice('입학 연도는 네 자리(예: ' + thisYear + ')로 적어 주십시오.', 'error')); return; }
       busy(btn, true);
       try {
@@ -1074,6 +1084,14 @@
     var p = d.post;
     if (p.board !== gb.slug) { root.appendChild(L.notice('이 게시판의 글이 아닙니다.', 'error')); return; }
     var photos = d.attachments.filter(function (a) { return a.bucket === 'gallery'; });
+    var photoId = L.params().get('photo');
+    if (photoId !== null) {
+      var original = photos.find(function (a) { return String(a.id) === photoId; });
+      if (!original) { root.appendChild(L.notice('이 행사에서 해당 사진을 찾을 수 없습니다.', 'error')); return; }
+      // 원본을 누른 시점에 주소를 발급받는다. 오래 열어 둔 사진첩에서도 같은 사진을 열 수 있다.
+      location.replace(await api.attachmentUrl(original));
+      return;
+    }
     var art = h('article', { class: 'ev-view' },
       h('a', { class: 'ev-back', href: L.boardPath(gb) }, evArrow(), gb.name),
       h('h2', {}, p.hidden ? '[숨김] ' : '', p.title),
@@ -1092,9 +1110,10 @@
     root.appendChild(commentsBox(api, p, d.comments));
     // 사진은 누르면 원본 크기로 새 창에서 열린다
     await Promise.all(photos.map(async function (a, i) {
-      var img = await imgFor(api, a, (i + 1) + '번째 사진');
-      var link = h('a', { href: img.src || '#', target: '_blank', rel: 'noopener', 'aria-label': (i + 1) + '번째 사진 크게 보기(새 창)' }, img);
+      var link = h('a', { href: L.boardPath(gb) + '?id=' + id + '&photo=' + encodeURIComponent(a.id),
+        target: '_blank', rel: 'noopener noreferrer', 'aria-label': (i + 1) + '번째 사진 크게 보기(새 창)' });
       grid.appendChild(link);
+      link.appendChild(await imgFor(api, a, (i + 1) + '번째 사진'));
     }));
   }
 

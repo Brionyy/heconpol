@@ -108,7 +108,7 @@
     // 시안 A3: 막힌 화면(승인 대기 · 잠김 · 관리자만)은 가운데 판 하나(표시 · 마루 부리 제목 · 풀이 · 할 수 있는 일 단추)
     if (role === 'pending') {
       clear();
-      append(root, [fakeBadge(), gate('wait', '가입 신청을 받았습니다', '관리자가 승인하면 회원 칸을 쓸 수 있습니다.',
+      append(root, [fakeBadge(), gate('wait', '가입 승인 대기 중입니다', '관리자가 승인하면 가입하신 메일 주소로 알려 드립니다.',
         [h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () { api.signOut().then(function () { location.replace(url('/')); }); } }, '로그아웃')])]);
       setStatus('');
       return null;
