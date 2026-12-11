@@ -269,7 +269,7 @@
     var form = h('form', { class: 'form m-form', novalidate: true },
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '기본 정보'), old
         ? [oldBox, field('이름', f.display_name), field('새 메일', f.email, '로그인할 때 이 메일 주소 전체를 입력합니다. 따로 아이디를 만들지 않습니다.')]
-        : [field('이름', f.display_name), field('아이디', f.username, '로그인할 때 씁니다. 영문 소문자, 숫자, 밑줄(_)로 4∼20자.'), field('메일', f.email, '승인 안내와 비밀번호 찾기 링크를 받을 주소입니다.')]),   // 11-02 메일을 아이디로 → 12-11 연구자 결정으로 아이디 칸 되살림(서버는 그대로)
+        : [field('이름', f.display_name), field('아이디', f.username, '로그인할 때 쓸 아이디를 직접 정합니다. 영어 소문자와 숫자로 4∼20글자(밑줄 _ 도 쓸 수 있음).'), field('메일', f.email, '승인 안내와 비밀번호 찾기 링크를 받을 주소입니다.')]),   // 11-02 메일을 아이디로 → 12-11 연구자 결정으로 아이디 칸 되살림(서버는 그대로)
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '소속 정보'),
         field('구분', f.kind), student),   // 한 줄 소개는 뺌(11-02 연구자 "한 줄 소개도 없애")
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '비밀번호'),
@@ -288,7 +288,7 @@
       }
       if (isStudent && f.entry_year.value && !/^(19|20)\d{2}$/.test(f.entry_year.value.trim())) { msg.replaceChildren(L.notice('입학 연도는 네 자리(예: ' + thisYear + ')로 적어 주십시오.', 'error')); return; }
       var uname = old ? '' : f.username.value.trim().toLowerCase();
-      if (!old && !/^[a-z0-9_]{4,20}$/.test(uname)) { msg.replaceChildren(L.notice('아이디는 영문 소문자, 숫자, 밑줄(_)로 4∼20자로 정해 주십시오.', 'error')); f.username.focus(); return; }
+      if (!old && !/^[a-z0-9_]{4,20}$/.test(uname)) { msg.replaceChildren(L.notice('아이디는 영어 소문자와 숫자로 4∼20글자로 정해 주십시오(예: hong2026).', 'error')); f.username.focus(); return; }
       busy(btn, true);
       try {
         await api.signUp({ username: uname, email_as_id: !!old, display_name: f.display_name.value, email: f.email.value.trim(),
