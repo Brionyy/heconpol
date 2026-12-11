@@ -269,7 +269,7 @@
     var form = h('form', { class: 'form m-form', novalidate: true },
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '기본 정보'), old
         ? [oldBox, field('이름', f.display_name), field('새 메일', f.email, '로그인할 때 이 메일 주소 전체를 입력합니다. 따로 아이디를 만들지 않습니다.')]
-        : [field('이름', f.display_name), field('아이디', f.username, '로그인할 때 쓸 아이디를 직접 정합니다. 영어 소문자와 숫자로 4∼20글자(밑줄 _ 도 쓸 수 있음).'), field('메일', f.email, '승인 안내와 비밀번호 찾기 링크를 받을 주소입니다.')]),   // 11-02 메일을 아이디로 → 12-11 연구자 결정으로 아이디 칸 되살림(서버는 그대로)
+        : [field('이름', f.display_name), field('아이디', f.username, '로그인할 때 쓸 아이디를 직접 정합니다. 영어 소문자와 숫자로 4∼20글자입니다(예: hong2026).'), field('메일', f.email, '승인 안내와 비밀번호 찾기 링크를 받을 주소입니다.')]),   // 11-02 메일을 아이디로 → 12-11 연구자 결정으로 아이디 칸 되살림(서버는 그대로)
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '소속 정보'),
         field('구분', f.kind), student),   // 한 줄 소개는 뺌(11-02 연구자 "한 줄 소개도 없애")
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '비밀번호'),
