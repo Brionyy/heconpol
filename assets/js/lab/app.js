@@ -242,7 +242,8 @@
     for (var yr = thisYear + 1; yr >= thisYear - 19; yr--) yearOpts.push(String(yr));
     var f = {
       display_name: h('input', { type: 'text', autocomplete: 'name', required: true, maxlength: 30 }),
-      email: h('input', { type: 'email', autocomplete: 'email', required: true, maxlength: 120 }),
+      username: h('input', { type: 'text', autocomplete: 'username', required: true, maxlength: 20, placeholder: '예: hong2026', autocapitalize: 'off', spellcheck: 'false' }),   // 12-11 연구자: 아이디는 본인이 정하고 메일은 승인 안내용으로
+      email: h('input', { type: 'email', autocomplete: 'email', required: true, maxlength: 120, placeholder: '예: hong@snu.ac.kr' }),   // 12-11 연구자 A안: '로그인 아이디로 사용' 문구가 모호해 넣을 값을 예시로
       kind: h('select', {}, ['재학', '졸업'].map(function (k) { return h('option', { value: k }, k); })),   // 11-02 연구자: "교수님을 왜 넣어 재학과 졸업만"
       course: h('select', { required: true }, h('option', { value: '' }, '학위과정 선택'),
         courses.map(function (c) { return h('option', { value: c }, c); })),
@@ -267,8 +268,8 @@
     var btn = h('button', { type: 'submit', class: 'btn' }, '가입 신청');
     var form = h('form', { class: 'form m-form', novalidate: true },
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '기본 정보'), old
-        ? [oldBox, field('이름', f.display_name), field('새 메일', f.email, '로그인 아이디로 사용합니다')]
-        : [field('이름', f.display_name), field('메일', f.email, '로그인 아이디로 사용합니다')]),   // 11-02 연구자: "회원가입을 그냥 이메일로 하게 하면 어때? 아이디를 따로 입력하지 말고"
+        ? [oldBox, field('이름', f.display_name), field('새 메일', f.email, '로그인할 때 이 메일 주소 전체를 입력합니다. 따로 아이디를 만들지 않습니다.')]
+        : [field('이름', f.display_name), field('아이디', f.username, '로그인할 때 씁니다. 영문 소문자, 숫자, 밑줄(_)로 4∼20자.'), field('메일', f.email, '승인 안내와 비밀번호 찾기 링크를 받을 주소입니다. 메일로도 로그인할 수 있습니다.')]),   // 11-02 메일을 아이디로 → 12-11 연구자 결정으로 아이디 칸 되살림(서버는 그대로)
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '소속 정보'),
         field('구분', f.kind), student),   // 한 줄 소개는 뺌(11-02 연구자 "한 줄 소개도 없애")
       h('div', { class: 'm-group' }, h('p', { class: 'm-group-h' }, '비밀번호'),
@@ -286,9 +287,11 @@
         return;
       }
       if (isStudent && f.entry_year.value && !/^(19|20)\d{2}$/.test(f.entry_year.value.trim())) { msg.replaceChildren(L.notice('입학 연도는 네 자리(예: ' + thisYear + ')로 적어 주십시오.', 'error')); return; }
+      var uname = old ? '' : f.username.value.trim().toLowerCase();
+      if (!old && !/^[a-z0-9_]{4,20}$/.test(uname)) { msg.replaceChildren(L.notice('아이디는 영문 소문자, 숫자, 밑줄(_)로 4∼20자로 정해 주십시오.', 'error')); f.username.focus(); return; }
       busy(btn, true);
       try {
-        await api.signUp({ username: '', email_as_id: true, display_name: f.display_name.value, email: f.email.value.trim(),
+        await api.signUp({ username: uname, email_as_id: !!old, display_name: f.display_name.value, email: f.email.value.trim(),
           kind: f.kind.value, intro: isStudent ? (f.entry_year.value + '년 ' + f.entry_term.value + ' 입학') : '', password: f.password.value,
           course: isStudent ? f.course.value : '', entry_year: isStudent ? f.entry_year.value.trim() : '', show_email: isStudent && f.show_email.checked,
           old_username: old ? f.old_username.value.trim() : '' });
