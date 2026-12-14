@@ -1317,6 +1317,26 @@
         extra.photos.push({ path: t.photo_dir + '/' + file, blob: photoBlob });
       }
       if (old && old['사진'] && (photoBlob || photoRemoved)) extra.removePhotos.push(t.photo_dir + '/' + old['사진']);
+      if (!old && name === 'people') {
+        var normalize = function (s) { return String(s || '').normalize('NFKC').trim().toLowerCase(); };
+        var email = normalize(v['메일']);
+        if (email && c.rows.some(function (r) { return normalize(r['메일']) === email; })) {
+          showError(ctx, L.userError('같은 메일의 재학생 카드가 있습니다. 기존 카드와 회원 계정의 연결을 확인해 주세요.'), ferr);
+          return;
+        }
+        var words = function (s) { return normalize(s).split(/[\s,.-]+/).filter(Boolean); };
+        var own = words(v['이름']);
+        var candidates = c.rows.filter(function (r) {
+          var other = words(r['이름']);
+          return normalize(r['이름']) === normalize(v['이름']) ||
+            (Math.min(own.length, other.length) >= 2 &&
+             (own.every(function (w) { return other.includes(w); }) || other.every(function (w) { return own.includes(w); })));
+        });
+        if (candidates.length && !(await L.ask({ title: '이미 명단에 있는 분인가요?',
+          body: candidates.map(function (r) { return r['이름'] + ' (' + r['과정'] + ', ' + r['번호'] + '번)'; }).join(' · ') +
+            '과 이름이 겹칩니다. 같은 분이면 취소하고 기존 카드에 연결해 주세요.',
+          ok: '다른 사람임을 확인하고 추가' }))) return;
+      }
       if (from) extra.link = { user_id: from.id };
       var change = old ? { table: name, op: 'edit', index: index, row: v, expect: old } : { table: name, op: 'add', row: v };
       L.btnState(saveBtn, 'run');
