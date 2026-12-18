@@ -50,7 +50,8 @@
         {"name": "제목", "kind": "text", "required": true, "max": 200},
         {"name": "글 파일", "kind": "file", "hint": "본문 글 파일은 GitHub에서만 붙입니다"},
         {"name": "주소", "kind": "link", "max": 300, "hint": "https:// 주소"},
-        {"name": "첫 화면에", "kind": "choice", "choices": ["예", "아니오"], "default": "예"}
+        {"name": "첫 화면에", "kind": "choice", "choices": ["예", "아니오"], "default": "예"},
+        {"name": "NEW 끝", "kind": "date", "hint": "이 날짜 0시(한국 시각)부터 NEW 표시가 사라집니다. 비우면 안 붙습니다"}
       ]
     },
     "projects": {

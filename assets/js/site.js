@@ -115,9 +115,19 @@
     });
   }
 
+  // 소식 제목 끝 NEW 알약: data-until 날짜 0시(한국 시각)가 지나면 숨긴다.
+  function hideOldNew() {
+    var now = Date.now();
+    document.querySelectorAll('.new-pill[data-until]').forEach(function (el) {
+      var end = Date.parse(el.getAttribute('data-until') + 'T00:00:00+09:00');
+      if (!isNaN(end) && now >= end) el.remove();
+    });
+  }
+
   var data = pageData();
   if (redirectOld(data)) return;
   document.addEventListener('DOMContentLoaded', function () {
+    hideOldNew();
     setupMenu();
     setupAuthNav();
     setupSlides();

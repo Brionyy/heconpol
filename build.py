@@ -1175,13 +1175,24 @@ def alum_leaf(site, r):
     return f'<li{cls}>{photo}<div><h3 class="nm">{text_lang(r["이름"])}{deg}</h3>{af}{thesis}</div></li>'
 
 
+def new_pill(until):
+    """소식 'NEW 끝' 칸(2027-01-01 모양)이 오늘(한국 시각)보다 뒤면 제목 끝 작은 NEW 알약.
+    만든 뒤 그 날짜가 지나면 site.js 가 숨긴다(다시 올리지 않아도 됨, 2026-12-18 연구자)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", until or ""):
+        return ""
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600))
+    if today >= until:
+        return ""
+    return f'<span class="new-pill" data-until="{esc(until)}" aria-label="새 소식">NEW</span>'
+
+
 def news_row(site, n, short=False):
     """소식 한 줄. short 이면 날짜를 '월.일'만 쓴다(해마다 묶은 소식 화면)."""
     href = f'/news/{Path(n["글 파일"]).stem}/' if n.get("글 파일") else (n.get("주소") or "")
     tag = f'<span class="tag">{esc(n["갈래"])}</span>' if n.get("갈래") and getattr(site, "news_tags", True) else ""
     shown = ".".join(n["날짜"].split("-")[1:]) if short else n["날짜"].replace("-", ".")
     inner = (f'<time datetime="{esc(n["날짜"])}">{esc(shown)}</time>'
-             f'<span class="t">{tag}{text_lang(n["제목"])}</span>')
+             f'<span class="t">{tag}{text_lang(n["제목"])}{new_pill(n.get("NEW 끝", ""))}</span>')
     if href:
         ext = href.startswith("http")
         return (f'<a class="row" href="{esc(site.url(href))}"{" rel=\"noopener noreferrer\"" if ext else ""}>'

@@ -205,6 +205,8 @@ time, .num, .cnt, .tbl, .b-meta, .c-meta, .post-meta, .article .meta { font-vari
 .news-list a.row:hover .t { text-decoration: underline; text-decoration-color: var(--link-line); text-underline-offset: .25em; }
 .news-list time { color: var(--sub); font-size: var(--fs-meta); }
 .news-list .arw-r { color: var(--sub); }
+/* 새 소식 표시: 제목 끝 옅은 금색 알약(2026-12-18 연구자 2안). 'NEW 끝' 날짜가 지나면 site.js 가 지운다 */
+.new-pill { display: inline-block; margin-left: 8px; padding: 0 7px; font-size: 10px; line-height: 16px; letter-spacing: .08em; font-weight: 600; color: var(--gold-deep); background: color-mix(in srgb, var(--gold-deep) 14%, transparent); border-radius: 999px; vertical-align: 3px; white-space: nowrap; }
 .more { display: inline-block; margin-top: var(--sp-3); padding-block: var(--sp-2); text-decoration: underline; text-decoration-color: var(--link-line); text-underline-offset: .3em; }
 .more:hover { text-decoration-color: currentColor; }
 
